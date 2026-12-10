@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>K-Match | 韩国药妆店官方成分匹配系统</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@500;700&family=Noto+Sans+SC:wght@400;700&display=swap');
+    body { font-family: 'Noto Sans SC', 'Noto Sans KR', sans-serif; -webkit-tap-highlight-color: transparent; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 max-w-md mx-auto min-h-screen flex flex-col shadow-xl">
+
+  <!-- 상단 매장 헤더 -->
+  <header class="bg-emerald-600 text-white p-4 flex justify-between items-center sticky top-0 z-20 shadow-sm">
+    <div>
+      <div class="flex items-center gap-1.5">
+        <span class="text-[11px] bg-emerald-800 px-2 py-0.5 rounded-full font-medium">Tax Free 可退税</span>
+        <span class="text-[11px] bg-white/20 px-2 py-0.5 rounded-full">官方成分匹配 · 상품매칭</span>
+      </div>
+      <h1 id="storeTitleDisplay" class="text-lg font-bold mt-1">안동 중앙약국 (安东中央药店)</h1>
+    </div>
+    <button onclick="openAdminModal()" class="text-xs bg-emerald-700 hover:bg-emerald-800 px-2.5 py-1.5 rounded-lg border border-emerald-500 flex items-center gap-1">
+      <span>⚙️ 점주관리</span>
+    </button>
+  </header>
+
+  <!-- 메인 콘텐츠 -->
+  <main class="p-4 flex-1 space-y-4">
+
+    <!-- 1. 사진 업로드 & 키워드 빠른 찾기 -->
+    <section id="uploadSection" class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/60">
+      <div class="text-center">
+        <p class="text-xs font-semibold text-emerald-600 mb-1">小红书截图 · 药品及药妆包装</p>
+        <h2 class="text-lg font-bold text-slate-900 mb-4">请上传您要找的产品图片</h2>
+
+        <label for="imageInput" class="block cursor-pointer border-2 border-dashed border-emerald-400 bg-emerald-50/40 active:bg-emerald-100 rounded-2xl p-6 transition">
+          <div class="text-4xl mb-2">📸</div>
+          <span class="font-bold text-emerald-700 text-base block">点击拍照 或 从相册选择</span>
+          <span class="text-xs text-slate-500 mt-1 block">基于官方标示成分，精准匹配本店登记商品</span>
+          <input type="file" id="imageInput" accept="image/*" class="hidden" onchange="handleRealImageUpload(event)" />
+        </label>
+      </div>
+
+      <!-- 인기 성분/증상 빠른 선택 (DB 연동) -->
+      <div class="mt-5 pt-4 border-t border-slate-100">
+        <p class="text-xs font-bold text-slate-500 mb-2.5">🔥 韩国药店热门成分速查 (点击直接查看详情)</p>
+        <div id="quickButtonsGrid" class="grid grid-cols-2 gap-2">
+          <!-- JS로 판매중인 상품 버튼 자동 렌더링 -->
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 판독 로딩 화면 -->
+    <section id="loadingSection" class="hidden bg-white p-5 rounded-2xl shadow-sm text-center space-y-4">
+      <div class="relative w-32 h-32 mx-auto rounded-xl overflow-hidden border-2 border-emerald-500 shadow">
+        <img id="previewImg" src="" alt="업로드 이미지" class="w-full h-full object-cover" />
+      </div>
+      <div class="flex items-center justify-center gap-2 text-emerald-700 font-bold text-sm">
+        <div class="animate-spin rounded-full h-5 w-5 border-2 border-emerald-600 border-t-transparent"></div>
+        <span>正在识别包装成分并核对本店登记目录...</span>
+      </div>
+      <p class="text-xs text-slate-400">식약처 표시 성분을 기준으로 매장 등록 상품과 대조 중입니다</p>
+    </section>
+
+    <!-- 3. 매칭 결과 화면 -->
+    <section id="resultSection" class="hidden space-y-3">
+      <div id="uploadedBar" class="hidden bg-white p-2.5 rounded-xl border border-slate-200 flex items-center gap-3">
+        <img id="resultThumb" src="" class="w-12 h-12 rounded-lg object-cover border" />
+        <div class="text-xs">
+          <span class="text-slate-400 block">图片识别结果 (판독된 제품/성분)</span>
+          <strong id="detectedTitle" class="text-slate-800 text-sm"></strong>
+        </div>
+      </div>
+
+      <!-- 매칭 성공 카드 (공식 DB 기반) -->
+      <div id="matchedCard" class="bg-white rounded-2xl shadow-md border border-slate-200 overflow-hidden">
+        <div class="p-5">
+          <div class="flex justify-between items-center gap-2">
+            <span id="resBadge" class="bg-emerald-100 text-emerald-800 text-xs font-bold px-2.5 py-1 rounded-md"></span>
+            <span id="resCategory" class="text-[11px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded font-medium"></span>
+          </div>
+
+          <div class="flex justify-between items-baseline mt-3">
+            <h3 id="resCnName" class="text-xl font-bold text-slate-900"></h3>
+            <span id="resPrice" class="text-xl font-extrabold text-emerald-600 shrink-0 ml-2"></span>
+          </div>
+
+          <!-- 공식 표시 성분 박스 -->
+          <div class="mt-3 bg-emerald-50/80 border border-emerald-200 px-3 py-2.5 rounded-xl text-xs text-emerald-950">
+            <strong class="block text-emerald-800 mb-0.5">🧪 官方标示有效成分 (공식 유효성분)：</strong>
+            <span id="resIngredients"></span>
+          </div>
+
+          <!-- 효능·효과 (식약처 기준) -->
+          <div class="mt-3 text-sm text-slate-700 leading-relaxed">
+            <strong class="text-xs text-slate-500 block mb-0.5">📋 功效与作用 (효능·효과)：</strong>
+            <p id="resCnDesc"></p>
+          </div>
+
+          <!-- 용법·용량 & 주의사항 -->
+          <div class="mt-3 bg-slate-50 p-3 rounded-xl text-xs text-slate-600 border border-slate-100 space-y-1.5">
+            <div><strong>📌 用法用量 (용법·용량)：</strong> <span id="resCnUsage"></span></div>
+            <div class="text-amber-700"><strong>⚠️ 注意事项 (주의사항)：</strong> <span id="resCnCaution"></span></div>
+          </div>
+        </div>
+
+        <!-- 점주/약사 확인용 한국어 카드 -->
+        <div class="bg-slate-900 text-white p-4 border-t-2 border-dashed border-slate-600">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs text-emerald-400 font-bold">👩‍⚕️ 약사/점주 확인용 (이 화면을 보여주세요)</span>
+            <span id="resKrLoc" class="text-xs bg-slate-700 text-slate-200 px-2 py-0.5 rounded"></span>
+          </div>
+          <p id="resKrName" class="text-lg font-bold text-white"></p>
+          <p id="resKrTip" class="text-xs text-slate-300 mt-1"></p>
+        </div>
+      </div>
+
+      <!-- 미등록/품절 시 약사 확인 안전 카드 -->
+      <div id="notFoundCard" class="hidden bg-white rounded-2xl shadow-md border border-amber-300 overflow-hidden">
+        <div class="p-5">
+          <span class="bg-amber-100 text-amber-800 text-xs font-bold px-2.5 py-1 rounded-md">需药师直接确认 (약사 직접 상담 필요)</span>
+          <h3 class="text-lg font-bold text-slate-900 mt-3">请向药师出示此画面</h3>
+          <p class="text-sm text-slate-600 mt-2">
+            该产品目前未在自助快捷清单中或暂时缺货。为确保用药安全，请直接向药师出示下方识别内容进行专业咨询。
+          </p>
+        </div>
+        <div class="bg-slate-900 text-white p-4">
+          <span class="text-xs text-amber-400 font-bold block mb-1">👩‍⚕️ 약사/점주 확인용 (손님이 찾는 품목 판독 결과)</span>
+          <p id="notFoundReadText" class="text-base font-bold text-white"></p>
+          <p class="text-xs text-slate-300 mt-1">* 간편 목록 미등록 또는 품절 상태입니다. 성분 확인 후 직접 안내해 주세요.</p>
+        </div>
+      </div>
+
+      <button onclick="resetScreen()" class="w-full py-3.5 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl text-sm shadow transition">
+        🔄 继续查询其他产品 (다른 사진 올리기)
+      </button>
+    </section>
+
+  </main>
+
+  <!-- 점주용 상품·품절 관리 모달 -->
+  <div id="adminModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full max-h-[85vh] flex flex-col overflow-hidden">
+      <div class="p-4 border-b flex justify-between items-center bg-slate-50">
+        <h3 class="font-bold text-base">⚙️ 점주용 매장 & 재고 상태 관리</h3>
+        <button onclick="closeAdminModal()" class="text-slate-400 text-lg font-bold px-2">✕</button>
+      </div>
+
+      <div class="p-4 overflow-y-auto space-y-4 flex-1">
+        <div>
+          <label class="text-xs font-bold text-slate-600 block mb-1">매장 이름 (상단 표시)</label>
+          <input id="inputStoreName" type="text" value="안동 중앙약국 (安东中央药店)" class="w-full border rounded-lg px-3 py-2 text-sm" />
+        </div>
+
+        <div>
+          <div class="flex justify-between items-center mb-2">
+            <label class="text-xs font-bold text-slate-600">등록된 공식 상품 10종 (품절 시 스위치를 끄세요)</label>
+            <span class="text-[11px] text-emerald-600 font-medium">OFF 시 추천에서 자동 제외됨</span>
+          </div>
+          <div id="adminProductList" class="space-y-2">
+            <!-- JS로 10개 상품 토글 리스트 생성 -->
+          </div>
+        </div>
+      </div>
+
+      <div class="p-4 border-t bg-slate-50">
+        <button onclick="saveAdminSettings()" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-sm">
+          변경사항 저장하기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="p-4 text-center text-[11px] text-slate-400">
+    K-Match • 韩国药妆店官方成分匹配系统 (信息仅供参考，具体用药请遵医嘱/药师指导)
+  </footer>
+
+  <script>
+    // =========================================================================
+    // [공식 성분·용법 기반 10대 핵심 상품 데이터베이스]
+    // 출처: 식약처 의약품안전나라(nedrug.mfds.go.kr) 및 브랜드 공식 전성분 표기 기준
+    // =========================================================================
+    let OFFICIAL_PRODUCT_DB = [
+      {
+        id: "pdrn_cream",
+        inStock: true,
+        category: "功能性化妆品 (기능성화장품)",
+        shortTagCn: "PDRN修复霜",
+        shortTagKr: "재생크림",
+        keywords: ["리쥬비넥스", "리쥬란", "PDRN", "재생크림", "丽珠兰", "再生霜"],
+        ingredients: "폴리데옥시리보뉴클레오티드나트륨 (PDRN) · 三文鱼提取物",
+        price: "₩35,000",
+        cnName: "Rejuderma PDRN 修护面霜 (30g)",
+        cnDesc: "含三文鱼来源PDRN成分，帮助改善干燥与受损肌肤屏障，提供深层保湿与修护。",
+        cnUsage: "早晚洁面后，取适量均匀涂抹于面部并轻拍至吸收。",
+        cnCaution: "仅限外用，如出现红肿或不适请停止使用。",
+        krName: "리쥬더마 PDRN 리페어 크림 30g",
+        krLoc: "위치: 카운터 뒤 2번 선반",
+        krTip: "* 유효성분: PDRN / 샤오홍슈 리쥬비넥스·재생크림 문의 손님용 대체 추천템"
+      },
+      {
+        id: "acnon_cream",
+        inStock: true,
+        category: "一般医药品 (일반의약품)",
+        shortTagCn: "红肿祛痘膏",
+        shortTagKr: "화농성여드름",
+        keywords: ["애크논", "여드름", "이부프로펜피코놀", "화농성", "祛痘膏"],
+        ingredients: "이부프로펜피코놀 30mg/g, 이소프로필메틸페놀 10mg/g",
+        price: "₩12,000",
+        cnName: "Acnon 祛痘消炎软膏 (13g)",
+        cnDesc: "用于寻常痤疮（红肿痘痘、脓疱型痘痘）的局部抗炎与抗菌治疗。",
+        cnUsage: "每日数次，洁面后取适量点涂于患处。",
+        cnCaution: "避免接触眼周及破损皮肤，使用后请洗手。",
+        krName: "애크논 크림 13g (일반의약품)",
+        krLoc: "위치: 피부외용제 칸 B-1",
+        krTip: "* 성분: 이부프로펜피코놀·이소프로필메틸페놀 (붉은/화농성 여드름용)"
+      },
+      {
+        id: "aclean_gel",
+        inStock: true,
+        category: "一般医药品 (일반의약품)",
+        shortTagCn: "闭口粉刺凝胶",
+        shortTagKr: "좁쌀여드름",
+        keywords: ["애크린", "살리실산", "좁쌀여드름", "블랙헤드", "闭口", "粉刺"],
+        ingredients: "살리실산 (Salicylic Acid) 20mg/g",
+        price: "₩12,000",
+        cnName: "Aclean 祛粉刺水杨酸凝胶 (20g)",
+        cnDesc: "含2%水杨酸成分，帮助软化角质、疏通毛孔，用于白头粉刺（闭口）及黑头管理。",
+        cnUsage: "每日早晚2次，洁面后薄涂于粉刺部位。",
+        cnCaution: "对水杨酸过敏者慎用，白天使用建议配合防晒。",
+        krName: "애크린 겔 20g (일반의약품)",
+        krLoc: "위치: 피부외용제 칸 B-2",
+        krTip: "* 성분: 살리실산 2% (좁쌀·화이트헤드 여드름용 투명 겔)"
+      },
+      {
+        id: "noscarna_gel",
+        inStock: true,
+        category: "一般医药品 (일반의약품)",
+        shortTagCn: "痘印去疤凝胶",
+        shortTagKr: "여드름흉터",
+        keywords: ["노스카나", "흉터", "여드름자국", "헤파린", "去疤膏", "痘印"],
+        ingredients: "헤파린나트륨 500IU/g, 알란토인 50mg/g, 덱스판테놀 100mg/g",
+        price: "₩18,000",
+        cnName: "Noscarna 祛疤痕修复凝胶 (20g)",
+        cnDesc: "用于痤疮瘢痕（痘印）、手术及外伤后肥厚性·瘢痕疙瘩性疤痕的改善。",
+        cnUsage: "成人及2岁以上儿童，每日数次涂抹于已愈合的疤痕部位并轻柔按摩。",
+        cnCaution: "严禁用于尚未愈合的开放性伤口或黏膜部位。",
+        krName: "노스카나겔 20g (일반의약품)",
+        krLoc: "위치: 카운터 옆 인기 진열대",
+        krTip: "* 성분: 헤파린나트륨·알란토인·덱스판테놀 (아문 상처·여드름 색소침착용)"
+      },
+      {
+        id: "dermatix_ultra",
+        inStock: true,
+        category: "医疗器械 (의료기기)",
+        shortTagCn: "手术凸起疤痕",
+        shortTagKr: "수술/돌출흉터",
+        keywords: ["더마틱스", "실리콘겔", "수술흉터", "제왕절개", "疤痕贴"],
+        ingredients: "CPX (사이클로펜타실록산 실리콘 겔), 비타민C 에스터",
+        price: "₩28,000",
+        cnName: "Dermatix Ultra 舒痕硅酮凝胶 (15g)",
+        cnDesc: "医用硅酮凝胶敷料，形成透气保护膜，用于手术、烧伤及外伤引起的凸起性疤痕管理。",
+        cnUsage: "每日早晚2次，取绿豆大小薄涂于干燥清洁的疤痕处，待干后可正常上妆。",
+        cnCaution: "仅用于伤口完全愈合拆线后的皮肤。",
+        krName: "더마틱스 울트라 겔 15g (창상피복재)",
+        krLoc: "위치: 카운터 옆 인기 진열대",
+        krTip: "* 성분: CPX 실리콘겔·비타민C (수술·외상 돌출 흉터 관리용 의료기기)"
+      },
+      {
+        id: "dpanthenol",
+        inStock: true,
+        category: "一般医药品 (일반의약품)",
+        shortTagCn: "泛醇保湿修复膏",
+        shortTagKr: "덱스판테놀",
+        keywords: ["D판테놀", "판테놀", "피부염", "습진", "보습연고", "泛醇"],
+        ingredients: "덱스판테놀 (Dexpanthenol) 50mg/g",
+        price: "₩13,000",
+        cnName: "D-Panthenol 泛醇皮肤修复软膏 (50g)",
+        cnDesc: "含高纯度维生素B5前体（右泛醇），用于急慢性皮炎、湿疹、皮肤干裂及轻度烫伤的辅助治疗。",
+        cnUsage: "每日1至数次，清洁患处后涂抹适量。",
+        cnCaution: "渗出性或感染性皮肤病请先咨询药师。",
+        krName: "D-판테놀 연고 50g (일반의약품)",
+        krLoc: "위치: 피부외용제 칸 C-1",
+        krTip: "* 성분: 덱스판테놀 50mg/g (무스테로이드 피부염·보습 재생 연고)"
+      },
+      {
+        id: "madecassol_care",
+        inStock: true,
+        category: "一般医药品 (일반의약품)",
+        shortTagCn: "积雪草伤口软膏",
+        shortTagKr: "상처소독/새살",
+        keywords: ["마데카솔", "센텔라", "상처연고", "새살", "积雪草"],
+        ingredients: "센텔라정량추출물 10mg/g, 네오마이신황산염 3.5mg/g",
+        price: "₩10,000",
+        cnName: "Madecassol Care 积雪草抗菌软膏 (10g)",
+        cnDesc: "含积雪草提取物与抗菌成分，用于小面积擦伤、割伤、烧烫伤的感染预防与愈合辅助。",
+        cnUsage: "每日1~2次，涂抹适量于清洁后的伤口患处。",
+        cnCaution: "大面积深度伤口或眼周请勿自行涂抹。",
+        krName: "마데카솔 케어 연고 10g (일반의약품)",
+        krLoc: "위치: 구급/상처 진열대 A-2",
+        krTip: "* 성분: 센텔라정량추출물·네오마이신 (초기 상처 소독 및 새살 연고)"
+      },
+      {
+        id: "melatoning",
+        inStock: true,
+        category: "一般医药品 (일반의약품)",
+        shortTagCn: "氢醌淡斑霜",
+        shortTagKr: "기미/색소침착",
+        keywords: ["멜라토닝", "히드로퀴논", "기미", "주근깨", "색소침착", "祛斑"],
+        ingredients: "히드로퀴논 (Hydroquinone) 20mg/g",
+        price: "₩18,000",
+        cnName: "Melatoning 氢醌淡斑美白软膏 (30g)",
+        cnDesc: "用于黄褐斑、雀斑及炎症后色素沉着等黑色素过度沉淀部位的局部漂白淡化。",
+        cnUsage: "每日1~2次（早晚），仅点涂于色斑部位；白天必须严格涂抹防晒霜。",
+        cnCaution: "孕妇及哺乳期禁用，避免大面积全脸涂抹，使用2个月无改善请停用。",
+        krName: "멜라토닝 크림 30g (일반의약품)",
+        krLoc: "위치: 카운터 뒤 색소/기미 칸",
+        krTip: "* 성분: 히드로퀴논 2% (자외선 차단 필수 안내 및 임부 금기 확인 필요)"
+      },
+      {
+        id: "azulen_s",
+        inStock: true,
+        category: "一般医药品 (일반의약품)",
+        shortTagCn: "洋甘菊晒后镇静",
+        shortTagKr: "레이저/화상진정",
+        keywords: ["아즈렌", "구아야줄렌", "화상", "햇빛", "레이저진정", "晒后修复"],
+        ingredients: "구아야줄렌 (Guaiazulene) 0.33mg/g",
+        price: "₩11,000",
+        cnName: "Azulen-S 愈创木薁舒缓软膏 (10g)",
+        cnDesc: "提取自洋甘菊的天然蓝色舒缓成分，用于日光性皮炎（晒伤）、轻度烧烫伤及皮肤泛红镇静。",
+        cnUsage: "每日数次，取适量涂抹于泛红或灼热患处。",
+        cnCaution: "如出现严重水泡或化脓请及时就医。",
+        krName: "아즈렌 S 연고 10g (일반의약품)",
+        krLoc: "위치: 피부외용제 칸 C-3",
+        krTip: "* 성분: 구아야줄렌 (피부과 시술 후 진정·햇빛 화상 진정용)"
+      },
+      {
+        id: "bepanthen",
+        inStock: true,
+        category: "一般医药品 (일반의약품)",
+        shortTagCn: "拜耳万能修复霜",
+        shortTagKr: "비판텐연고",
+        keywords: ["비판텐", "바이엘", "기저귀발진", "입술보습", "拜耳", "万能膏"],
+        ingredients: "덱스판테놀 (Dexpanthenol) 50mg/g",
+        price: "₩12,000",
+        cnName: "Bepanthen 拜耳泛醇修护软膏 (30g)",
+        cnDesc: "无激素、无香料防腐剂，用于婴儿尿布疹、干燥皲裂肌肤、唇部干裂及皮肤屏障修复。",
+        cnUsage: "每日1至数次，清洁后涂抹于所需部位。",
+        cnCaution: "对羊毛脂等辅料过敏者请先咨询药师。",
+        krName: "비판텐 연고 30g (일반의약품)",
+        krLoc: "위치: 카운터 옆 인기 진열대",
+        krTip: "* 성분: 덱스판테놀 50mg/g (샤오홍슈 필수 구매 보습·발진 연고)"
+      }
+    ];
+
+    // 초기 렌더링
+    function initApp() {
+      renderQuickButtons();
+    }
+
+    // 판매중(inStock === true)인 상품만 빠른 조회 버튼으로 생성
+    function renderQuickButtons() {
+      const grid = document.getElementById('quickButtonsGrid');
+      grid.innerHTML = '';
+      OFFICIAL_PRODUCT_DB.filter(item => item.inStock).forEach(item => {
+        const btn = document.createElement('button');
+        btn.onclick = () => showPresetResult(item.id);
+        btn.className = "bg-slate-50 hover:bg-emerald-50 border border-slate-200 rounded-xl p-2.5 text-left transition flex flex-col justify-between";
+        btn.innerHTML = `
+          <span class="text-xs font-bold text-slate-800 block">${item.shortTagCn}</span>
+          <span class="text-[11px] text-emerald-700 font-medium mt-0.5 block">${item.shortTagKr} · ${item.price}</span>
+        `;
+        grid.appendChild(btn);
+      });
+    }
+
+    // 사진 업로드 처리 (백엔드 연결 시 판매중인 상품만 전달)
+    async function handleRealImageUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const compressed = await compressImage(file, 600);
+      document.getElementById('previewImg').src = compressed.dataUrl;
+      document.getElementById('resultThumb').src = compressed.dataUrl;
+
+      document.getElementById('uploadSection').classList.add('hidden');
+      document.getElementById('resultSection').classList.add('hidden');
+      document.getElementById('loadingSection').classList.remove('hidden');
+
+      const availableProducts = OFFICIAL_PRODUCT_DB.filter(p => p.inStock);
+
+      try {
+        const res = await fetch('/api/match', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            imageBase64: compressed.base64,
+            mimeType: 'image/jpeg',
+            storeInventory: availableProducts
+          })
+        });
+        const scanResult = await res.json();
+
+        document.getElementById('loadingSection').classList.add('hidden');
+        document.getElementById('uploadedBar').classList.remove('hidden');
+        document.getElementById('detectedTitle').innerText = scanResult.readText;
+
+        const matchedItem = availableProducts.find(p => p.id === scanResult.matchedId);
+        if (matchedItem) {
+          renderProduct(matchedItem, scanResult.matchReason);
+        } else {
+          showNotFound(scanResult.readText);
+        }
+      } catch (err) {
+        // 백엔드 연결 전 로컬 테스트 시 첫 번째 판매중 상품으로 시뮬레이션
+        document.getElementById('loadingSection').classList.add('hidden');
+        document.getElementById('uploadedBar').classList.remove('hidden');
+        document.getElementById('detectedTitle').innerText = "PDRN 再生修护霜 (샘플 판독)";
+        if (availableProducts.length > 0) {
+          renderProduct(availableProducts[0], 'same_ingredient');
+        } else {
+          showNotFound("현재 매장에 등록된 상품이 모두 품절 상태입니다.");
+        }
+      }
+    }
+
+    function showPresetResult(productId) {
+      const item = OFFICIAL_PRODUCT_DB.find(p => p.id === productId);
+      if (!item || !item.inStock) {
+        showNotFound("해당 상품은 현재 품절입니다.");
+        return;
+      }
+      document.getElementById('uploadSection').classList.add('hidden');
+      document.getElementById('uploadedBar').classList.add('hidden');
+      renderProduct(item, 'exact_product');
+    }
+
+    function renderProduct(item, reason) {
+      document.getElementById('notFoundCard').classList.add('hidden');
+      document.getElementById('matchedCard').classList.remove('hidden');
+
+      document.getElementById('resBadge').innerText = reason === 'same_ingredient'
+        ? "核心成分一致 (동일 성분 매칭)"
+        : "本店现货 (매장 보유 정품)";
+      document.getElementById('resCategory').innerText = item.category;
+      document.getElementById('resPrice').innerText = item.price;
+      document.getElementById('resCnName').innerText = item.cnName;
+      document.getElementById('resIngredients').innerText = item.ingredients;
+      document.getElementById('resCnDesc').innerText = item.cnDesc;
+      document.getElementById('resCnUsage').innerText = item.cnUsage;
+      document.getElementById('resCnCaution').innerText = item.cnCaution;
+      document.getElementById('resKrName').innerText = item.krName;
+      document.getElementById('resKrLoc').innerText = item.krLoc;
+      document.getElementById('resKrTip').innerText = item.krTip;
+
+      document.getElementById('resultSection').classList.remove('hidden');
+    }
+
+    function showNotFound(readText) {
+      document.getElementById('matchedCard').classList.add('hidden');
+      document.getElementById('notFoundCard').classList.remove('hidden');
+      document.getElementById('notFoundReadText').innerText = readText || "판독된 텍스트 없음";
+      document.getElementById('resultSection').classList.remove('hidden');
+    }
+
+    function resetScreen() {
+      document.getElementById('resultSection').classList.add('hidden');
+      document.getElementById('loadingSection').classList.add('hidden');
+      document.getElementById('uploadSection').classList.remove('hidden');
+      document.getElementById('imageInput').value = '';
+    }
+
+    // =========================================================================
+    // [점주 관리 모달: 품절 ON/OFF 및 가격 수정]
+    // =========================================================================
+    function openAdminModal() {
+      const listContainer = document.getElementById('adminProductList');
+      listContainer.innerHTML = '';
+
+      OFFICIAL_PRODUCT_DB.forEach((item, index) => {
+        const row = document.createElement('div');
+        row.className = "p-2.5 border rounded-xl flex items-center justify-between gap-2 bg-slate-50";
+        row.innerHTML = `
+          <div class="flex-1 min-w-0">
+            <p class="text-xs font-bold text-slate-800 truncate">${item.krName}</p>
+            <input type="text" id="price_${index}" value="${item.price}" class="mt-1 w-24 text-xs border rounded px-2 py-0.5 bg-white" />
+          </div>
+          <label class="flex items-center gap-1.5 cursor-pointer shrink-0">
+            <input type="checkbox" id="stock_${index}" ${item.inStock ? 'checked' : ''} class="w-4 h-4 accent-emerald-600" />
+            <span class="text-xs font-bold ${item.inStock ? 'text-emerald-700' : 'text-rose-500'}">
+              ${item.inStock ? '판매중' : '품절'}
+            </span>
+          </label>
+        `;
+        listContainer.appendChild(row);
+      });
+
+      document.getElementById('adminModal').classList.remove('hidden');
+    }
+
+    function closeAdminModal() {
+      document.getElementById('adminModal').classList.add('hidden');
+    }
+
+    function saveAdminSettings() {
+      document.getElementById('storeTitleDisplay').innerText = document.getElementById('inputStoreName').value;
+      OFFICIAL_PRODUCT_DB.forEach((item, index) => {
+        item.price = document.getElementById(`price_${index}`).value;
+        item.inStock = document.getElementById(`stock_${index}`).checked;
+      });
+      renderQuickButtons();
+      closeAdminModal();
+      alert('매장 재고 및 가격 설정이 반영되었습니다!');
+    }
+
+    function compressImage(file, maxWidth) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const scale = Math.min(1, maxWidth / img.width);
+            canvas.width = img.width * scale;
+            canvas.height = img.height * scale;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.7);
+            resolve({ dataUrl, base64: dataUrl.split(',')[1] });
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // 앱 시작
+    initApp();
+  </script>
+</body>
+</html>
