@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>병맛 뻘템 강화기</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+      background: #121218;
+      color: #f4f4f8;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+      overflow-x: hidden;
+    }
+    .app {
+      width: 100%;
+      max-width: 440px;
+      background: #1d1d27;
+      border: 2px solid #323244;
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+      transition: transform 0.08s ease;
+    }
+    .shake {
+      animation: shakeAnim 0.35s ease;
+    }
+    @keyframes shakeAnim {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-10px) rotate(-1.5deg); }
+      40% { transform: translateX(10px) rotate(1.5deg); }
+      60% { transform: translateX(-8px) rotate(-1deg); }
+      80% { transform: translateX(8px) rotate(1deg); }
+    }
+    .flash-success {
+      animation: flashGreen 0.35s ease;
+    }
+    @keyframes flashGreen {
+      0% { box-shadow: 0 0 0 rgba(46, 213, 115, 0); }
+      50% { box-shadow: 0 0 32px rgba(46, 213, 115, 0.75); }
+      100% { box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); }
+    }
+    .flash-boom {
+      animation: flashRed 0.4s ease;
+    }
+    @keyframes flashRed {
+      0% { background: #4a1218; }
+      100% { background: #1d1d27; }
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      font-size: 13px;
+      color: #b5b5c9;
+    }
+    .badge {
+      background: #2b2b3b;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-weight: 700;
+      color: #ffd43b;
+    }
+    .sound-btn {
+      background: #2b2b3b;
+      color: #fff;
+      border: 1px solid #44445c;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    h1 {
+      font-size: 21px;
+      text-align: center;
+      margin-bottom: 4px;
+    }
+    .sub {
+      text-align: center;
+      font-size: 12px;
+      color: #9c9cb2;
+      margin-bottom: 14px;
+    }
+
+    .item-picker {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .item-chip {
+      background: #262634;
+      border: 1.5px solid #3a3a4f;
+      color: #d6d6e6;
+      padding: 9px 6px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s ease;
+    }
+    .item-chip.active {
+      background: #ff6b35;
+      border-color: #ff926b;
+      color: #fff;
+    }
+
+    .stage {
+      background: #14141c;
+      border: 1.5px solid #2e2e40;
+      border-radius: 16px;
+      padding: 22px 16px;
+      text-align: center;
+      margin-bottom: 16px;
+      position: relative;
+    }
+    .emoji-box {
+      font-size: 64px;
+      line-height: 1.1;
+      margin-bottom: 10px;
+      user-select: none;
+    }
+    .level-text {
+      font-size: 28px;
+      font-weight: 900;
+      color: #ffd43b;
+      margin-bottom: 6px;
+    }
+    .item-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+    .prob-box {
+      display: inline-block;
+      background: #232333;
+      padding: 6px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      color: #cfd0e6;
+    }
+    .prob-box span {
+      font-weight: 800;
+      color: #4dabf7;
+    }
+
+    .status-msg {
+      min-height: 52px;
+      background: #242433;
+      border-left: 4px solid #ffd43b;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+      line-height: 1.45;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+    }
+
+    .btn-main {
+      width: 100%;
+      padding: 16px;
+      font-size: 18px;
+      font-weight: 900;
+      border: none;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #ff5e3a, #ff2a5f);
+      color: #fff;
+      cursor: pointer;
+      box-shadow: 0 6px 0 #9e1b3b;
+      transition: transform 0.06s ease;
+      margin-bottom: 10px;
+    }
+    .btn-main:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #9e1b3b;
+    }
+    .btn-main:disabled {
+      background: #3c3c4e;
+      box-shadow: none;
+      color: #8c8ca1;
+      cursor: not-allowed;
+    }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .btn-sub {
+      padding: 11px;
+      border-radius: 12px;
+      border: 1px solid #3f3f54;
+      background: #272736;
+      color: #e4e4f2;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .stats {
+      display: flex;
+      justify-content: space-around;
+      background: #16161f;
+      border-radius: 12px;
+      padding: 10px;
+      font-size: 12px;
+      color: #a6a6bd;
+      margin-bottom: 10px;
+    }
+    .stats strong {
+      display: block;
+      font-size: 15px;
+      color: #fff;
+      margin-top: 2px;
+    }
+
+    .result-card {
+      display: none;
+      background: #252036;
+      border: 1.5px solid #9775fa;
+      border-radius: 14px;
+      padding: 14px;
+      text-align: center;
+      margin-top: 8px;
+    }
+    .result-card.show {
+      display: block;
+    }
+    .result-title {
+      font-size: 16px;
+      font-weight: 900;
+      color: #d0bfff;
+      margin-bottom: 6px;
+    }
+    .result-desc {
+      font-size: 12px;
+      color: #dcd6f7;
+      margin-bottom: 10px;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <div class="app" id="appBox">
+    <div class="top-bar">
+      <div class="badge" id="triesBadge">남은 기회: 15회</div>
+      <button class="sound-btn" id="soundBtn" type="button">🔊 소리 ON</button>
+    </div>
+
+    <h1>🔥 병맛 뻘템 강화기</h1>
